@@ -1,0 +1,64 @@
+0 HEAD
+1 GEDC
+2 VERS 7.0
+1 LANG ru
+0 @I1@ INDI
+1 NAME Николай /Берегов/
+1 SEX M
+1 BIRT
+2 DATE ABT 1900
+1 FAMS @F1@
+0 @I2@ INDI
+1 NAME Анна /Лесова/
+1 SEX F
+1 BIRT
+2 DATE 12 OCT 1902
+1 FAMS @F1@
+0 @I3@ INDI
+1 NAME Вера /Берегова/
+1 SEX F
+1 BIRT
+2 DATE 14 MAR 1928
+2 PLAC Тверь, Россия
+3 FORM Город, Страна
+3 MAP
+4 LATI N56.8587
+4 LONG E35.9176
+2 SOUR @S1@
+3 PAGE л. 12
+3 DATA
+4 TEXT Учебная запись о рождении Веры Береговой.
+1 RESI
+2 DATE ABT 1950
+2 PLAC Тверь, Россия
+2 NOTE В этом учебном событии координаты не указаны.
+1 FAMC @F1@
+1 FAMS @F2@
+0 @I4@ INDI
+1 NAME Павел /Соснин/
+1 SEX M
+1 BIRT
+2 DATE 5 FEB 1926
+1 FAMS @F2@
+0 @I5@ INDI
+1 NAME Леонид /Соснин/
+1 SEX M
+1 BIRT
+2 DATE 4 JUN 1951
+1 FAMC @F2@
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 CHIL @I3@
+0 @F2@ FAM
+1 HUSB @I4@
+1 WIFE @I3@
+1 CHIL @I5@
+1 MARR
+2 DATE 18 MAY 1949
+2 SOUR @S1@
+0 @S1@ SOUR
+1 TITL Вымышленный семейный журнал
+1 NOTE Все люди, даты и записи в этом примере вымышлены.
+2 CONT Координаты указывают на общедоступный центр Твери.
+0 TRLR
