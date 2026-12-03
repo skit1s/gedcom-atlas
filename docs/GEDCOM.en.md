@@ -10,9 +10,9 @@ Start with `HEAD` and `GEDC/VERS`, and end with `TRLR`. Give each `INDI` and `FA
 
 | What to show | Where to record it |
 | --- | --- |
-| Name and alternate names | `INDI/NAME`. Put the surname between slashes, as in `Vera /Beregova/`. Use a separate `NAME` for other recorded names. In GEDCOM 7, use `NAME/TRAN` for transliteration of the same name. |
+| Name and alternate names | `INDI/NAME`. Put the surname between slashes, as in `Vera /Beregova/`. Use a separate `NAME` for other recorded names. In GEDCOM 7, use `NAME/TRAN` for a transliteration of the same name. |
 | Partners and children | One `FAM` per union. Link people through `HUSB`, `WIFE` and `CHIL`. Check that each person's `FAMS` or `FAMC` points back to the same `FAM`. |
-| Birth, death and residence | `INDI/BIRT`, `INDI/DEAT` And `INDI/RESI. Use `DATE` for the date, `PLAC` for the place and `NOTE` for a note. |
+| Birth, death and residence | `INDI/BIRT`, `INDI/DEAT` and `INDI/RESI`. Use `DATE` for the date, `PLAC` for the place and `NOTE` for a note. |
 | Marriage and divorce | `FAM/MARR` and `FAM/DIV`. Use a separate `FAM` for another union. |
 | Uncertain dates | For example, `ABT 1910` or `BET 1908 AND 1912`. Use English month abbreviations in dates, such as `14 MAR 1928`. |
 | Sources | Create a `SOUR` record with a `TITL`. Add `SOUR @S1@` to the relevant event or note. Put a page or folio in `PAGE` and quoted text in `DATA/TEXT`. |
@@ -46,7 +46,7 @@ The optional `place-register.json` can hold historical locations with dates and 
 - Reference images using `OBJE` and `FILE`. In GEDZIP, use a relative path with forward slashes, such as `photos/vera.webp`. Match the case of each filename. Encode spaces as `%20` in a GEDCOM 7 `FILE` reference and keep the literal spaces in the ZIP entry name.
 - Put **`gedcom.ged`** at the root of the GEDZIP archive. Put the referenced `photos` folder beside it. Save the archive as a regular ZIP with the `.gdz` extension.
 - The viewer supports JPEG, PNG, GIF, WebP and AVIF. For filenames without an extension, specify the type under `FILE/FORM`, for example `image/webp`. For a plain `.ged` file, choose a folder from **Materials → Attachments**. Remote images remain references in the original GEDCOM record.
-- The archive and total accepted uncompressed data are limited to 256 MiB. Each accepted entry is limited to 48 MiB. An archive can contain up to 25,000 entries. A standalone GEDCOM file can be up to 48 MiD.
+- The archive and total accepted uncompressed data are limited to 256 MiB. Each accepted entry is limited to 48 MiB. An archive can contain up to 25,000 entries. A standalone GEDCOM file can be up to 48 MiB.
 
 [GEDZIP specification](https://gedcom.io/specifications/FamilySearchGEDCOMv7.html#the-familysearch-gedzip-file-format)
 
