@@ -2,16 +2,19 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const safe = val => String(val ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const defaults={lang:'ru',theme:'paper',font:'sans',size:100,leading:1.55,tracking:0,offlineMap:false};
+  const preferenceKey='atlas-reading-v3';
+  const defaults={lang:'ru',theme:'paper',font:'sans',size:100,leading:1.55,tracking:0,onlineMap:false};
   let pref={...defaults};
   try {
-    const saved=localStorage.getItem('atlas-reading-v2');
-    const old=JSON.parse(saved||localStorage.getItem('atlas-reading-v1')||'{}');
+    const saved=localStorage.getItem(preferenceKey);
+    const previous=saved?null:localStorage.getItem('atlas-reading-v2');
+    const old=JSON.parse(saved||previous||localStorage.getItem('atlas-reading-v1')||'{}');
     if(['en','ru'].includes(old.lang))pref.lang=old.lang;
     if(['paper','light','dark','soft','contrast'].includes(old.theme))pref.theme=old.theme;
-    if(old.offlineMap===true)pref.offlineMap=true;
-    // The previous font preference affected headings only.
-    if(saved&&['sans','script'].includes(old.font))pref.font=old.font;
+    // The older online default did not record consent.
+    if(saved&&old.onlineMap===true)pref.onlineMap=true;
+    // Version 1 applied the chosen font to headings only.
+    if((saved||previous)&&['sans','script'].includes(old.font))pref.font=old.font;
     for(const [key,min,max] of [['size',100,200],['leading',1.45,2.25],['tracking',0,.15]])if(Number.isFinite(old[key]))pref[key]=Math.min(max,Math.max(min,old[key]));
   } catch { /* The viewer also works when preference storage is disabled. */ }
   const state={model:null,people:new Map(),sourceById:new Map(),peopleContext:new Map(),root:'',person:'',tab:'tree',mode:'branch',branchMode:'branch',depth:2,demo:false,fileName:'',
@@ -75,7 +78,7 @@
     const root=document.documentElement;root.lang=pref.lang;root.dataset.theme=pref.theme;root.dataset.font=pref.font;
     root.dataset.large=String(pref.size>=150);root.style.fontSize=pref.size+'%';
     root.style.setProperty('--body-leading',String(pref.leading));root.style.setProperty('--tracking',pref.tracking+'em');
-    try{localStorage.setItem('atlas-reading-v2',JSON.stringify(pref));}catch{}
+    try{localStorage.setItem(preferenceKey,JSON.stringify(pref));}catch{}
   }
   function header(){
     $('skip').textContent=t('К содержимому','Skip to content');document.title=t('Просмотр древа GEDCOM','GEDCOM family tree viewer');
@@ -86,9 +89,11 @@
     <div class="head-actions"><div class="lang" role="group" aria-label="${t('Язык интерфейса','Interface language')}"><button lang="ru" aria-label="RU — Русский" ${act('lang','ru')} ${pressed(pref.lang==='ru')}>RU</button><button lang="en" aria-label="EN — English" ${act('lang','en')} ${pressed(pref.lang==='en')}>EN</button></div>
     <button class="settings-btn" ${act('settings')} aria-label="${t('Настройки чтения','Reading settings')}">${ic('settings')}<span class="settings-word">${t('Настройки чтения','Reading settings')}</span></button></div>`;
   }
-  function offlineMapControl(){
-    return `<label class="privacy-toggle"><input type="checkbox" data-offline-map ${pref.offlineMap?'checked':''}>
-      <span>${t('Карта без внешней подгрузки','Use only the bundled map')}</span></label>`;
+  function onlineMapControl(descriptionId){
+    return `<label class="privacy-toggle"><input type="checkbox" data-online-map aria-describedby="${descriptionId}" ${pref.onlineMap?'checked':''}>
+      <span>${t('Подгружать подробную карту из сети','Load map details from the internet')}</span></label>
+      <p class="caption" id="${descriptionId}">${t('OpenFreeMap получит номера тайлов видимой области.',
+        'OpenFreeMap will receive the tile coordinates for the area you view.')}</p>`;
   }
   function privacyNote(){
     return `<details class="privacy" id="privacy-note" ${state.privacyOpen?'open':''}>
@@ -97,15 +102,13 @@
         <p>${t('Файл и фотографии остаются в браузере. Приложение запоминает только настройки.',
           'Your file and photos stay in the browser. The application remembers only preferences.')}</p>
         <div class="privacy-map-option">
-          ${offlineMapControl()}
-          <p class="caption">${t('В этом режиме карта использует подложку из комплекта. Внешние ссылки доступны.',
-            'In this mode the map uses bundled assets. External links remain available.')}</p>
+          ${onlineMapControl('privacy-map-description')}
         </div>
         <dl>
           <div><dt>GitHub Pages</dt><dd>${t('При посещении опубликованного сайта GitHub регистрирует IP-адрес.',
             'GitHub logs your IP address when you visit the hosted site.')}</dd></div>
-          <div><dt>OpenFreeMap</dt><dd>${t('Карта автоматически запрашивает участки, когда приближает события. Поставщик видит IP-адрес и запрошенную область. Семейные записи остаются в браузере.',
-            'The map automatically requests tiles when it zooms in on events. The provider can see the IP address and requested area. Family records stay in your browser.')}</dd></div>
+           <div><dt>OpenFreeMap</dt><dd>${t('После включения сетевой подгрузки провайдер видит IP-адрес и запрошенную область. Семейные записи остаются в браузере.',
+             'When online map loading is enabled, the provider can see your IP address and the requested area. Family records stay in your browser.')}</dd></div>
           <div><dt>${t('Внешние ссылки','External links')}</dt><dd>${t('Google и Яндекс Карты получают координаты метки, когда вы переходите по ссылке.',
             'Google Maps and Yandex Maps receive the marker coordinates when you follow a link.')}</dd></div>
         </dl>
@@ -712,11 +715,25 @@
     const levels={street:t('Улица','Street'),locality:t('Населённый пункт','Locality'),region:t('Регион','Region'),country:t('Страна','Country')};
     return levels[e.precision]||t('Точность не указана','Precision unspecified');
   }
-  const safeLink=(url)=>{try{const u=new URL(url);return ['http:','https:'].includes(u.protocol)?u.href:'';}catch{return '';}};
+  function safeMapSource(value){
+    try {
+      const url=new URL(value);
+      return ['http:','https:'].includes(url.protocol)?url:null;
+    }catch{return null;}
+  }
+  function mapSourceLink(url,title){
+    const insecure=url.protocol==='http:';
+    const description=insecure?'map-source-host map-source-warning':'map-source-host';
+    return `<p class="caption" id="map-source-host">${t('Сайт назначения','Destination site')} <bdi>${safe(url.host)}</bdi></p>
+      ${insecure?`<p class="caption" id="map-source-warning"><strong>${t('Незащищённое соединение (HTTP).','Unencrypted connection (HTTP).')}</strong>
+        ${t('Открывайте ссылку, только если доверяете сайту.','Follow this link only if you trust the site.')}</p>`:''}
+      <a href="${safe(url.href)}" rel="noopener noreferrer" target="_blank" aria-describedby="${description}">${safe(title)}</a>`;
+  }
   function mapCard(rec) {
     if(!rec)return '';
     const e=rec.event,h=e.streetDemo?window.AtlasHistoricalStreet:null;
-    const sourceUrl=h?.sourceUrl||safeLink(e.geoSourceUrl),sourceTitle=h?.sourceLabel[pref.lang]||e.geoSource||t('Источник названия','Name source');
+    const sourceUrl=safeMapSource(h?.sourceUrl||e.geoSourceUrl);
+    const sourceTitle=h?.sourceLabel[pref.lang]||e.geoSource||t('Источник названия','Name source');
     const locationNote=h?h.positionNote[pref.lang]:e.geoNote;
     const zoom={street:15,locality:11,region:6,country:4}[e.precision]||9;
     const latLon=encodeURIComponent(e.lat+','+e.lon);
@@ -730,7 +747,7 @@
     <p class="map-field"><strong>${t('Точность','Precision')}</strong> ${precision(e)}</p>
     ${h?`<p class="map-field"><strong>${t('Сегодня','Today')}</strong> ${safe(h.modernLabel[pref.lang]+', '+h.modernCity[pref.lang])}</p>`:''}
     ${e.historicalFrom&&!h?`<p class="subtle">${t('Даты названия','Name documented for')} · ${safe(e.historicalFrom)}${e.historicalFrom!==e.historicalTo?'–'+safe(e.historicalTo):''}</p>`:''}
-    ${locationNote||sourceUrl||e.geoSource||e.positionType==='overview'?`<details><summary>${t('Привязка и источник','Location and source')}</summary>${locationNote?recordText(locationNote):''}${e.positionType==='overview'?`<p class="caption">${t('Координаты обзорной метки округлены примерно до километра.','Overview coordinates are rounded to roughly one kilometre.')}</p>`:''}${sourceUrl?`<a href="${safe(sourceUrl)}" rel="noreferrer" target="_blank">${safe(sourceTitle)}</a>`:safe(e.geoSource||'')}</details>`:''}
+    ${locationNote||sourceUrl||e.geoSource||e.positionType==='overview'?`<details><summary>${t('Привязка и источник','Location and source')}</summary>${locationNote?recordText(locationNote):''}${e.positionType==='overview'?`<p class="caption">${t('Координаты обзорной метки округлены примерно до километра.','Overview coordinates are rounded to roughly one kilometre.')}</p>`:''}${sourceUrl?mapSourceLink(sourceUrl,sourceTitle):safe(e.geoSource||'')}</details>`:''}
     ${hasPoint(e)&&!mappable(e)?`<p class="caption">${t('Широта за пределами основы этой карты.','This latitude lies outside the basemap coverage.')}</p>`:''}
     ${links.length?`<div class="external-maps">${links.map(([label,url])=>`<a class="link-btn" target="_blank" rel="noreferrer" href="${safe(url)}">${label}${ic('link')}</a>`).join('')}</div>`:`<p class="caption">${t('В файле есть название места. Координаты не указаны.','The file contains a place name without coordinates.')}</p>`}</div>`;
   }
@@ -789,7 +806,7 @@
       await window.AtlasMap.ready();if(!stage.isConnected)return;
       const records=state.records.filter(r=>mappable(r.event)).map(r=>({key:r.key,lat:r.event.lat,lon:r.event.lon,precision:r.event.precision,place:place(r),
         name:r.people.length?name(r.people[0]):tag(r.event),streetDemo:!!r.event.streetDemo}));
-      map=window.AtlasMap.mount(stage,{records,selectedKey:state.mapKey,locale:pref.lang,view:state.mapView,offline:pref.offlineMap,
+      map=window.AtlasMap.mount(stage,{records,selectedKey:state.mapKey,locale:pref.lang,view:state.mapView,offline:!pref.onlineMap,
         onSelect:openMarker});
       tools.forEach(b=>b.disabled=false);
       if(state.pendingLocate){map.select(state.pendingLocate,true);state.pendingLocate='';}
@@ -929,7 +946,7 @@
       ${slider('size',t('Размер текста','Text size'),100,200,10,pref.size,pref.size+'%')}
       ${slider('leading',t('Межстрочный интервал','Line spacing'),1.45,2.25,.05,pref.leading,pref.leading.toFixed(2))}
       ${slider('tracking',t('Межбуквенный интервал','Letter spacing'),0,.15,.01,pref.tracking,pref.tracking.toFixed(2)+' em')}
-      <fieldset><legend>${t('Карта','Map')}</legend>${offlineMapControl()}</fieldset>
+      <fieldset><legend>${t('Карта','Map')}</legend>${onlineMapControl('settings-map-description')}</fieldset>
       <div class="dialog-end"><button class="plain" ${act('reset')}>${t('Сбросить настройки','Reset settings')}</button><button class="primary" ${act('close-settings')}>${t('Готово','Done')}</button></div>`;
     window.AtlasDraw.icons(d);
   }
@@ -1158,7 +1175,7 @@
       case 'close-settings': $('settings').close();document.querySelector('[data-action="settings"]').focus();break;
       case 'theme': pref.theme=v;patchSettings();break;
       case 'font': pref.font=v;patchSettings();break;
-      case 'reset': pref={...defaults,lang:pref.lang,offlineMap:pref.offlineMap};patchSettings();break;
+      case 'reset': pref={...defaults,lang:pref.lang,onlineMap:pref.onlineMap};patchSettings();break;
       case 'demo': cancelImport();enter(window.AtlasDemo(),'',true);break;
       case 'tab':
         if(!viewingTree()||!['tree','people','map','archive'].includes(v))break;
@@ -1259,10 +1276,10 @@
   $('settings').addEventListener('close',()=>document.querySelector('[data-action="settings"]')?.focus());
   document.addEventListener('change',e=>{
     if(e.target.id==='file'){const file=e.target.files[0];e.target.value='';importFile(file);return;}
-    if(e.target.matches('[data-offline-map]')){
-      pref.offlineMap=e.target.checked;theme();
-      for(const input of document.querySelectorAll('[data-offline-map]'))input.checked=pref.offlineMap;
-      map?.setOffline(pref.offlineMap);return;
+    if(e.target.matches('[data-online-map]')){
+      pref.onlineMap=e.target.checked;theme();
+      for(const input of document.querySelectorAll('[data-online-map]'))input.checked=pref.onlineMap;
+      map?.setOffline(!pref.onlineMap);return;
     }
     if(e.target.id==='media-folder'&&state.model){
       state.attachedCount=state.model.attachMediaFiles(e.target.files);e.target.value='';

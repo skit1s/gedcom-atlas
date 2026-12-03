@@ -22,16 +22,18 @@ A numbered marker shows how many events it covers. Open a marker with several ev
 | --- | --- |
 | Visiting the GitHub Pages site | GitHub serves site assets and logs the visitor's IP address. |
 | Opening the tree, records and attachments | The application reads the GEDCOM file and attachments in the browser. Only language, reading and map preferences are saved. |
-| Viewing a detailed map | OpenFreeMap receives requests for tiles absent from the bundled map. These requests reveal the area being viewed. |
+| Viewing the map after enabling online map loading | OpenFreeMap receives requests for tiles absent from the bundled map. These requests reveal the area being viewed. |
 | Following a Google Maps or Yandex Maps link | The service receives the marker coordinates. Source links also open external sites. |
 
-Expand **What data is sent** and select **Use only the bundled map** to turn off external map requests. The same setting is available in **Reading settings**. The bundled map remains available and external links open when you choose to follow them.
+The map uses the bundled tiles by default. You can turn on **Load map details from the internet** under **What data is sent** or in **Reading settings**. The event card shows the destination site next to each source link. HTTP links carry an unencrypted connection warning. You decide whether to follow them.
 
 [GitHub Pages data collection](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) · [OpenFreeMap privacy policy](https://openfreemap.org/privacy/)
 
 ## Publishing and testing
 
-Put the project contents in a dedicated GitHub repository. In `Settings → Pages`, choose `Deploy from a branch`, select the publishing branch and `/ (root)`, then turn on `Enforce HTTPS`. The site needs its HTML, styles, scripts, the `assets` folder, guides, example and `.nojekyll` file. Keep personal trees, photos and address exports outside the publishing folder and repository history.
+Put the public site files in a dedicated GitHub repository. In `Settings → Pages`, choose `Deploy from a branch`, select the publishing branch and `/ (root)`, then turn on `Enforce HTTPS`.
+
+Prepare the files in a separate folder. Preserve the paths to the HTML, styles, scripts, `assets` folder, guides, fictional example and `.nojekyll` file. Keep personal trees, photos and address exports outside this folder and the repository history. GitHub's web uploader adds selected files regardless of `.gitignore`. Check the file list before committing.
 
 On GitHub Pages, the file is unpacked and parsed in a Web Worker. You can cancel an import, and it stops automatically after one minute. When opening the site directly from disk, the browser runs the import in the tab with the same size and structure checks. To test the worker locally, start a static server from the project folder and visit `http://127.0.0.1:8000/`.
 

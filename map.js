@@ -130,7 +130,7 @@
     return {c,overview,detail,stroke,lettering};
   }
 
-  function mount(stage,{records,locale,selectedKey,view:saved,onSelect,offline=false}){
+  function mount(stage,{records,locale,selectedKey,view:saved,onSelect,offline=true}){
     const target=stage.querySelector('#map-canvas'),pinLayer=stage.querySelector('.map-pins'),feedback=document.getElementById('map-feedback');
     const overlays=stage.parentElement.querySelectorAll('.map-heading,.map-tools,.map-tools .pan-pad,.map-bottom,.map-credit,.map-sheet,.credit-panel');
     const english=locale==='en',assets=window.AtlasTileIndex,areas=new Set(assets.areas);

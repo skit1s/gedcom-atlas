@@ -3,7 +3,28 @@
 *.[gG][eE][dD][cC][oO][mM]
 *.[gG][dD][zZ]
 place-register.json
-!examples/example.ged
+!/examples/example.ged
 
-# Local design audits
-.impeccable/audit/
+# Archives, attachments and backups
+*.[zZ][iI][pP]
+*.[rR][aA][rR]
+*.7[zZ]
+*.[bB][aA][kK]
+*.[pP][dD][fF]
+*.[jJ][pP][gG]
+*.[jJ][pP][eE][gG]
+*.[pP][nN][gG]
+*.[gG][iI][fF]
+*.[wW][eE][bB][pP]
+*.[aA][vV][iI][fF]
+!/assets/example-bindery.webp
+/private/
+/photos/
+/media/
+/backups/
+
+# Local configuration and development files
+.env
+.env.*
+/.impeccable/
+/tests/
