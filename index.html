@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru" data-theme="paper" data-font="sans">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; connect-src https://tiles.openfreemap.org; worker-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <title>Просмотр древа GEDCOM</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./assets/vendor/ol.css">
+  <link rel="stylesheet" href="./assets/fonts/fonts.css">
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./assets/historical-street.js"></script>
+  <script defer src="./assets/vendor/fflate.min.js"></script>
+  <script defer src="./gedcom.js"></script>
+  <script defer src="./visuals.js"></script>
+  <script defer src="./map.js"></script>
+  <script defer src="./connected-layout.js"></script>
+  <script defer src="./kinship-layout.js"></script>
+  <script defer src="./tree.js"></script>
+  <script defer src="./demo.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <a class="skip" id="skip" href="#main">К содержимому</a>
+  <div class="shell">
+    <header id="header" class="masthead"></header>
+    <main id="main" tabindex="-1"></main>
+  </div>
+  <input id="file" type="file" accept=".ged,.gdz,.gedcom" hidden>
+  <input id="media-folder" type="file" webkitdirectory multiple hidden>
+  <div id="status" class="sr" role="status"></div>
+  <aside id="import-notice" class="notice import-notice" hidden><p id="import-message" role="status"></p><button class="outlined" type="button" data-action="cancel-import"></button></aside>
+  <div id="error" class="notice" role="alert" hidden><span id="error-msg"></span><button class="icon-btn" data-action="dismiss-error" type="button">×</button></div>
+  <div id="person-tip" class="tooltip" role="tooltip" hidden></div>
+  <dialog id="person-card" aria-labelledby="person-title"></dialog>
+  <dialog id="tree-photo-dialog" aria-labelledby="tree-photo-title"></dialog>
+  <dialog id="settings" aria-labelledby="settings-title"></dialog>
+  <noscript>Для просмотра локального файла включите JavaScript. Enable JavaScript to open a local file.</noscript>
+</body>
+</html>

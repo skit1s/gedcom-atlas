@@ -1,0 +1,9 @@
+# Personal genealogy files
+*.[gG][eE][dD]
+*.[gG][eE][dD][cC][oO][mM]
+*.[gG][dD][zZ]
+place-register.json
+!examples/example.ged
+
+# Local design audits
+.impeccable/audit/
