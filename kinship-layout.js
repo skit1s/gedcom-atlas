@@ -225,12 +225,15 @@
       const body = top + layer.top;
       branches.push({start: branch.start, left, top, width: layer.width, height: layer.height});
       for (const unit of diagram.units) units.push({...unit, top: unit.top + layer.top, branch: branch.start});
-      for (const {family, points, dashed, cuts} of diagram.lines) {
+      const movePorts = ports => ports?.map(({x, member}) => ({x: x + left, member}));
+      for (const {family, points, dashed, cuts, member, ports} of diagram.lines) {
         const [[x0, y0], [x1, y1]] = points.map(([x, y]) => [x + left, y + body]);
-        lines.push({family, points: [[x0,y0],[x1,y1]], dashed, cuts: cuts?.map(x => x + left),
+        lines.push({family, points: [[x0,y0],[x1,y1]], dashed, member, ports: movePorts(ports), cuts: cuts?.map(x => x + left),
           left: Math.min(x0,x1), right: Math.max(x0,x1), top: Math.min(y0,y1), bottom: Math.max(y0,y1)});
       }
-      for (const joint of diagram.junctions) junctions.push({x: joint.x + left, y: joint.y + body, family: joint.family});
+      for (const joint of diagram.junctions) junctions.push({
+        ...joint, x: joint.x + left, y: joint.y + body, ports: movePorts(joint.ports)
+      });
       if (branch.start === plan.focus) home = {
         x: left + (diagram.home.left + diagram.home.right) / 2,
         width: diagram.home.right - diagram.home.left,
@@ -240,5 +243,54 @@
     return {width: outer.width + 2 * margin, height: outer.height + 2 * margin, branches, units, unlinked, lines, junctions, home};
   }
 
-  window.AtlasKinship = {index, layout, geometry};
+  function nearestLinks(person, families) {
+    const related = new Set(), membersByFamily = new Map();
+    for (const family of families) {
+      let neighbours;
+      if (family.partners.includes(person)) neighbours = family.children.map(child => child.id);
+      else if (family.children.some(child => child.id === person)) neighbours = family.partners;
+      if (!neighbours?.length) continue;
+      membersByFamily.set(family.id, new Set([person, ...neighbours]));
+      for (const id of neighbours) related.add(id);
+    }
+    return {related, membersByFamily};
+  }
+
+  function linkSpan(ports, members) {
+    let left = Infinity, right = -Infinity;
+    for (const {x, member} of ports) {
+      // A null member is the common port where a pair meets the child lines.
+      if (member !== null && !members.has(member)) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+    }
+    return {left, right};
+  }
+
+  function highlightLinks(diagram, membersByFamily) {
+    const lines = [], junctions = [];
+    if (!membersByFamily.size) return {lines, junctions};
+    for (const wire of diagram.lines) {
+      const members = membersByFamily.get(wire.family);
+      if (!members) continue;
+      if (!wire.ports) {
+        if (wire.member === null || members.has(wire.member)) lines.push(wire);
+        continue;
+      }
+      const {left, right} = linkSpan(wire.ports, members);
+      if (left < right) lines.push({...wire, left, right, points: [[left,wire.top],[right,wire.top]]});
+    }
+    for (const joint of diagram.junctions) {
+      const members = membersByFamily.get(joint.family);
+      if (!members) continue;
+      if (joint.ports) {
+        const {left, right} = linkSpan(joint.ports, members);
+        if (joint.x < left || joint.x > right) continue;
+      }
+      junctions.push(joint);
+    }
+    return {lines, junctions};
+  }
+
+  window.AtlasKinship = {index, layout, geometry, nearestLinks, highlightLinks};
 })();

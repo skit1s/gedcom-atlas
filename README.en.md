@@ -11,6 +11,7 @@ A browser-based GEDCOM and GEDZIP viewer for family relationships, events on a m
 1. Open the GitHub Pages site, or open `index.html` from a downloaded copy of the project.
 2. Choose a `.ged`, `.gedcom` or `.gdz` file. Select **Open an example tree** to explore a fictional family.
 3. Choose a starting person or open all branches. **Close relatives** shows the selected person's close family and related households. Open a person's card to see relationships, events and sources.
+4. Select a person to highlight links to their parents and children in view. Select the person again to open their card. Select an empty part of the diagram to clear the highlight.
 
 If the GEDCOM file refers to local photos, go to **Materials → Attachments** and select **Choose a photo folder**. A GEDZIP archive can include the photos itself.
 

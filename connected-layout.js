@@ -268,22 +268,23 @@
         const pad = 11 * unit;
         const wanted = Math.min(person.x + person.size.width - pad, Math.max(person.x + pad, x));
         const port = reserve(wanted, [[person.x + pad, person.x + person.size.width - pad]], [after(first)], family.id);
-        let end = {x: port, row: person.row, person, bottom: down, dashed};
+        const member = person.id;
+        let end = {x: port, row: person.row, person, member, bottom: down, dashed};
         const step = down ? 1 : -1;
         for (let cursor = first; cursor !== band; cursor += step) {
           const row = rows[down ? cursor + 1 : cursor];
           const fraction = Math.abs(cursor + step - first) / (Math.abs(band - first) + 1);
           const slot = reserve(port + (x - port) * fraction, row.gaps, [after(cursor), after(cursor + step)], family.id);
-          request(after(cursor), family.id, [end, {x: slot, row, bottom: !down, dashed}], null, dashed);
-          corridors.push({x: slot, row, family: family.id, dashed});
-          end = {x: slot, row, bottom: down, dashed};
+          request(after(cursor), family.id, [end, {x: slot, row, member, bottom: !down, dashed}], null, dashed);
+          corridors.push({x: slot, row, family: family.id, member, dashed});
+          end = {x: slot, row, member, bottom: down, dashed};
         }
         ends.push(end);
       }
       if (direct) {
         const [a,b] = partners;
         group.joinY = a.inRow + Math.min(a.size.height, b.size.height) / 2;
-        if (children.length) ends.push({x, row:a.row, y: group.joinY});
+        if (children.length) ends.push({x, row:a.row, y: group.joinY, member: null});
       } else {
         for (const partner of partners) route(partner, false);
       }
@@ -310,34 +311,37 @@
       }
     }
 
-    function line(family, x0, y0, x1, y1, dashed = false) {
+    function line(family, x0, y0, x1, y1, route) {
       if (x0 === x1 && y0 === y1) return null;
-      const item = {family, points: [[x0,y0],[x1,y1]], dashed};
+      const item = {family, points: [[x0,y0],[x1,y1]], ...route};
       paths.push(item);
       return item;
     }
     for (const group of families) if (group.direct) {
       const [a,b] = group.partners;
       const y = a.row.top + group.joinY;
-      line(group.family.id, a.x + a.size.width, y, b.x, y);
+      // The pair meets at one junction, but each half leads to a different parent.
+      line(group.family.id, a.x + a.size.width, y, group.x, y, {member: a.id});
+      line(group.family.id, group.x, y, b.x, y, {member: b.id});
       junctions.push({x: group.x, y, family: group.family.id});
     }
     for (const corridor of corridors) {
-      const {family, row, x, dashed} = corridor;
-      line(family, x, row.top, x, row.top + row.height, dashed);
+      const {family, row, x, member, dashed} = corridor;
+      line(family, x, row.top, x, row.top + row.height, {member, dashed});
     }
     for (const band of bands) {
       const across = [], down = [];
       for (const edge of band.requests) {
-        const flat = line(edge.family, edge.left, edge.y, edge.right, edge.y, edge.dashed);
+        const ports = edge.stems.map(({x, member}) => ({x, member}));
+        const flat = line(edge.family, edge.left, edge.y, edge.right, edge.y, {ports, dashed: edge.dashed});
         if (flat) across.push(flat);
-        if (edge.hub !== null) junctions.push({x: edge.hub, y: edge.y, family: edge.family});
+        if (edge.hub !== null) junctions.push({x: edge.hub, y: edge.y, family: edge.family, ports});
         for (const end of edge.stems) {
           const {person, row, x, bottom} = end;
           const y = row.top + (end.y ?? (person
             ? person.inRow + (bottom ? person.size.height : 0)
             : bottom ? row.height : 0));
-          const stem = line(edge.family, x, y, x, edge.y, end.dashed);
+          const stem = line(edge.family, x, y, x, edge.y, {member: end.member, dashed: end.dashed});
           if (stem) down.push(stem);
         }
       }
@@ -369,11 +373,16 @@
     const start = Math.min(left, ...paths.flatMap(path => path.points.map(([x]) => x)));
     const end = Math.max(right, ...paths.flatMap(path => path.points.map(([x]) => x)));
     for (const item of units) item.left -= start;
+    const movePorts = ports => ports?.map(({x, member}) => ({x: x - start, member}));
     for (const path of paths) {
       for (const point of path.points) point[0] -= start;
       if (path.cuts) path.cuts = path.cuts.map(x => x - start);
+      if (path.ports) path.ports = movePorts(path.ports);
     }
-    for (const dot of junctions) dot.x -= start;
+    for (const dot of junctions) {
+      dot.x -= start;
+      if (dot.ports) dot.ports = movePorts(dot.ports);
+    }
     home.left -= start;
     home.right -= start;
     return {width: end - start, height: top, units, lines: paths, junctions, home};

@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const {index, layout, geometry} = window.AtlasKinship;
+  const {index, layout, geometry, nearestLinks, highlightLinks} = window.AtlasKinship;
 
   const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
   const maximum = 2.8;
@@ -26,16 +26,17 @@
     for (const branch of plan.branches) for (const family of branch.families) {
       for (const person of [...family.partners, ...family.children.map(child => child.id)]) {
         if (!familiesByPerson.has(person)) familiesByPerson.set(person, new Set());
-        familiesByPerson.get(person).add(family.id);
+        familiesByPerson.get(person).add(family);
       }
     }
     const abort = new AbortController();
     const listen = (target, event, handler, options = {}) =>
       target.addEventListener(event, handler, {...options, signal: abort.signal});
     const pointers = new Map();
-    let width = 0, height = 0, chartWidth = 0, chartHeight = 0, frame = 0, color = '', traceColor = '', activeFamilies;
+    let width = 0, height = 0, chartWidth = 0, chartHeight = 0, frame = 0, color = '', traceColor = '';
+    let tracedId = '', selectedId = '', selection = null, highlighted = {lines: [], junctions: []};
     let x = 0, y = 0, scale = 1, minimum = .2, fitScale = 1, moved = false;
-    let touchButton = null;
+    let touchTarget = null;
     let lines = [], junctions = [], startFamily;
     let portraitObserver;
     const visiblePortraits = new Set();
@@ -54,41 +55,42 @@
         const strokeWidth = scale < .4 ? .85 : 1.55;
         context.lineJoin = 'round';
         const left = -x / scale, right = (width - x) / scale, top = -y / scale, bottom = (height - y) / scale;
-        for (const wire of lines) {
-          if (wire.right < left || wire.left > right || wire.bottom < top || wire.top > bottom) continue;
-          const active = activeFamilies?.has(wire.family);
-          context.strokeStyle = active ? traceColor : color;
-          context.lineWidth = (strokeWidth + (active ? .8 : 0)) / scale;
-          context.setLineDash(wire.dashed ? [3 / scale, 3 / scale] : []);
-          context.beginPath();
-          context.moveTo(...wire.points[0]);
-          if (wire.cuts) {
-            const [[left,y],[right]] = wire.points;
-            const radius = Math.min(7, 3 / scale);
-            let start = left;
-            for (const x of wire.cuts) {
-              const from = Math.max(left, x - radius), to = Math.min(right, x + radius);
-              if (from > start) context.lineTo(from, y);
-              start = Math.max(start, to);
-              context.moveTo(start, y);
+        function drawWires(wires, dots, tone, weight) {
+          context.strokeStyle = context.fillStyle = tone;
+          context.lineWidth = weight / scale;
+          for (const wire of wires) {
+            if (wire.right < left || wire.left > right || wire.bottom < top || wire.top > bottom) continue;
+            context.setLineDash(wire.dashed ? [3 / scale, 3 / scale] : []);
+            context.beginPath();
+            context.moveTo(...wire.points[0]);
+            if (wire.cuts) {
+              const [[left,y],[right]] = wire.points;
+              const radius = Math.min(7, 3 / scale);
+              let start = left;
+              for (const x of wire.cuts) {
+                const from = clamp(x - radius, left, right), to = clamp(x + radius, left, right);
+                if (from > start) context.lineTo(from, y);
+                start = Math.max(start, to);
+                context.moveTo(start, y);
+              }
+              context.lineTo(right, y);
+            } else {
+              context.lineTo(...wire.points[1]);
             }
-            context.lineTo(right, y);
-          } else {
-            for (let i = 1; i < wire.points.length; i++) context.lineTo(...wire.points[i]);
+            context.stroke();
           }
-          context.stroke();
-        }
-        for (const active of activeFamilies ? [false,true] : [false]) {
-          context.fillStyle = active ? traceColor : color;
           context.beginPath();
-          for (const joint of junctions) {
-            if (Boolean(activeFamilies?.has(joint.family)) !== active) continue;
+          for (const joint of dots) {
             if (joint.x < left || joint.x > right || joint.y < top || joint.y > bottom) continue;
             const radius = Math.min(3.5, Math.max(1.9, 1.8 / scale));
             context.moveTo(joint.x + radius, joint.y);
             context.arc(joint.x, joint.y, radius, 0, Math.PI * 2);
           }
           context.fill();
+        }
+        drawWires(lines, junctions, color, strokeWidth);
+        if (highlighted.lines.length) {
+          drawWires(highlighted.lines, highlighted.junctions, traceColor, strokeWidth + (selection ? 1.2 : .8));
         }
       }
       onScale(scale, minimum, maximum);
@@ -120,11 +122,27 @@
       onMove();
       restore({cx: chartWidth / 2, cy: chartHeight / 2, scale: fitScale});
     }
-    function trace(id) {
-      const next = familiesByPerson.get(id);
-      if (next === activeFamilies) return;
-      activeFamilies = next;
+    function updateHighlights() {
+      if (selection) {
+        highlighted = highlightLinks({lines, junctions}, selection.membersByFamily);
+        return;
+      }
+      const families = familiesByPerson.get(tracedId);
+      const active = new Set(Array.from(families || [], family => family.id));
+      highlighted = active.size
+        ? {lines: lines.filter(wire => active.has(wire.family)), junctions: junctions.filter(dot => active.has(dot.family))}
+        : {lines: [], junctions: []};
+    }
+    function trace(searchId, personId = '') {
+      if (searchId === tracedId && personId === selectedId) return selection?.related;
+      tracedId = searchId;
+      if (personId !== selectedId) {
+        selectedId = personId;
+        selection = personId ? nearestLinks(personId, familiesByPerson.get(personId) || []) : null;
+      }
+      updateHighlights();
       if (!frame) frame = requestAnimationFrame(paint);
+      return selection?.related;
     }
     function fitBox(box) {
       return Math.min(1, (width - 30) / box.width, (height - 30) / (box.bottom - box.top));
@@ -216,6 +234,7 @@
       traceColor = forced ? color : css.getPropertyValue('--brick').trim();
       lines = view.lines;
       junctions = view.junctions;
+      updateHighlights();
       const preferredOverview = closeFamily ? .56 : .72;
       if (previous || saved) restore(previous || saved);
       else if (fitScale >= preferredOverview || !startKey) fit();
@@ -266,11 +285,11 @@
       if (event.button !== 0) return;
       if (!pointers.size) {
         moved = false;
-        touchButton = null;
+        touchTarget = null;
       }
-      const origin = point(event);
-      const button = event.pointerType === 'touch' ? event.target.closest('button') : null;
-      pointers.set(event.pointerId, {origin, last: origin, button});
+      const origin = point(event), touch = event.pointerType === 'touch';
+      const button = touch ? event.target.closest('button') : null;
+      pointers.set(event.pointerId, {origin, last: origin, touch, button});
       if (pointers.size === 2) beginDrag();
     });
     listen(window, 'pointermove', event => {
@@ -296,15 +315,14 @@
       pointers.delete(event.pointerId);
       if (pointers.size) return;
       viewport.classList.remove('is-dragging');
-      const button = pointer.button;
       // A short touch stays actionable even if the browser suppresses the
       // compatibility click after a preceding pan or pinch.
-      if (event.type === 'pointerup' && !moved && button && distance(point(event), pointer.origin) < 8 &&
-          button.contains(document.elementFromPoint(event.clientX, event.clientY))) {
-        touchButton = button;
-        button.focus({preventScroll: true});
-        button.click();
-      }
+      if (event.type !== 'pointerup' || moved || !pointer.touch || distance(point(event), pointer.origin) >= 8) return;
+      const hit = document.elementFromPoint(event.clientX, event.clientY), button = pointer.button;
+      if (button ? !button.contains(hit) : !viewport.contains(hit) || hit.closest('button')) return;
+      touchTarget = button || viewport;
+      button?.focus({preventScroll: true});
+      touchTarget.click();
     }
     listen(window, 'pointerup', finishPointer);
     listen(window, 'pointercancel', finishPointer);
@@ -313,7 +331,7 @@
       viewport.classList.remove('is-dragging');
     });
     listen(viewport, 'click', event => {
-      if (event.detail > 0 && (moved || touchButton?.contains(event.target))) {
+      if (event.detail > 0 && (moved || touchTarget?.contains(event.target))) {
         event.preventDefault();
         event.stopPropagation();
       }

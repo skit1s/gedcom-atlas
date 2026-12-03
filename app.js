@@ -19,7 +19,7 @@
   } catch { /* The viewer also works when preference storage is disabled. */ }
   const state={model:null,people:new Map(),sourceById:new Map(),peopleContext:new Map(),root:'',person:'',tab:'tree',mode:'branch',branchMode:'branch',depth:2,demo:false,fileName:'',
     query:'',peopleLimit:36,records:[],eventKeys:new Map(),mapKey:'',mapSheet:'',mapLimit:40,mapReturnList:false,archiveType:'all',railSmall:false,mapView:null,materialLinks:null,archiveLimit:32,attachedCount:null,
-    treeIndex:null,treePosition:null,treeQuery:'',treeMatch:'',nameIndex:new Map(),privacyOpen:false,mapGroup:null,mapGroupLimit:40,importError:''};
+    treeIndex:null,treePosition:null,treeQuery:'',treeMatch:'',treeSelection:'',nameIndex:new Map(),privacyOpen:false,mapGroup:null,mapGroupLimit:40,importError:''};
   const t=(ru,en)=>pref.lang==='ru'?ru:en;
   const ic=(name,classes='ui-icon')=>`<canvas aria-hidden="true" class="${classes}" data-icon="${name}"></canvas>`;
   const act=(key,value='')=>`data-action="${key}" data-value="${safe(value)}"`;
@@ -156,10 +156,11 @@
     const relation = [labels[isRoot ? 'anchor' : item.role], pedigree].filter(Boolean).join(' · ');
     const hasPortrait = portraitCandidates(person).length > 0;
     return `<div class="chart-person${hasPortrait ? ' with-portrait' : ''}" ${wrapper}>
-      <button class="person-node${isRoot ? ' anchor' : ''}" ${act('person',person.id)} data-node="${safe(person.id)}" data-relation="${safe(relation)}" aria-haspopup="dialog" aria-controls="person-card">
+      <button type="button" class="person-node${isRoot ? ' anchor' : ''}" ${act('tree-person',person.id)} data-node="${safe(person.id)}" data-relation="${safe(relation)}" aria-controls="person-card">
         ${relation ? `<span class="relationship">${isRoot ? ic('anchor') : ''}${safe(relation)}</span>` : ''}
         <strong>${safe(name(person))}</strong>${caption ? `<span class="dates">${safe(caption)}</span>` : ''}
         <span class="sr tree-matched">${t('Совпадение поиска','Search match')}</span>
+        <span class="sr tree-related">${t('Родитель или ребёнок выбранного человека','Parent or child of the selected person')}</span>
       </button>
       ${hasPortrait ? `<button class="node-photo" ${act('tree-photo',person.id)} type="button" aria-haspopup="dialog" aria-controls="tree-photo-dialog" aria-label="${safe(t('Открыть фото: ','View photo: ') + name(person))}">
         <span class="portrait-window"></span></button>` : ''}
@@ -229,18 +230,22 @@
         </div>
       </header>
       <div class="tree-board">
-        <div class="tree-viewport" id="tree-viewport" role="region" tabindex="0" aria-label="${t('Область семейного древа','Family tree diagram')}" aria-describedby="tree-gestures">
+        <div class="tree-viewport" id="tree-viewport" role="region" tabindex="0" aria-label="${t('Область семейного древа','Family tree diagram')}" aria-describedby="tree-activation tree-gestures">
           <canvas aria-hidden="true" class="wires"></canvas>${treeChart(plan)}
         </div>
         <div class="tree-footer">
           <p id="tree-gestures" class="sr">${t(
-            'Перетаскивайте схему. Масштаб меняется колёсиком, щипком или кнопками. С клавиатуры используйте стрелки, плюс, минус и 0, чтобы вписать древо.',
-            'Drag the diagram. Zoom with the wheel, a pinch, or the buttons. Use the arrow keys, plus, minus, or 0 to fit the tree.'
+            'Перетаскивайте схему. Масштаб меняется колёсиком, щипком или кнопками. С клавиатуры используйте стрелки, плюс, минус и 0, чтобы вписать древо. Escape снимает выделение.',
+            'Drag the diagram. Zoom with the wheel, a pinch, or the buttons. Use the arrow keys, plus, minus, or 0 to fit the tree. Escape clears the selection.'
           )}</p>
-          <span class="tree-hint caption" aria-hidden="true">
-            <span class="mouse-hint">${t('Тяните схему · колесо меняет масштаб','Drag to move · scroll to zoom')}</span>
-            <span class="touch-hint">${t('Тяните схему · щипок меняет масштаб','Drag to move · pinch to zoom')}</span>
-          </span>
+          <div class="tree-help">
+            <p id="tree-activation" class="caption">${t('Нажатие выделяет ближайшие связи, повторное открывает карточку.',
+              'Select a person to highlight links, then select again to open the card.')}</p>
+            <span class="tree-hint caption" aria-hidden="true">
+              <span class="mouse-hint">${t('Тяните схему · колесо меняет масштаб','Drag to move · scroll to zoom')}</span>
+              <span class="touch-hint">${t('Тяните схему · щипок меняет масштаб','Drag to move · pinch to zoom')}</span>
+            </span>
+          </div>
           <div class="tree-tools" role="group" aria-label="${t('Масштаб и положение древа','Tree zoom and position')}">
             ${treeControl('tree-home','anchor',t('К началу древа','Go to starting person'))}
             ${panControls('tree')}
@@ -814,6 +819,7 @@
     finally{stage.removeAttribute('aria-busy');}
   }
   let treeCamera = null, treeNodes = new Map();
+  const relatedTreeNodes = new Set();
   function mountTree(plan) {
     const viewport = $('tree-viewport');
     const unlinked = viewport.querySelector('.unlinked-grid');
@@ -831,6 +837,7 @@
         into.disabled = scale >= max - .00001;
       }
     });
+    updateTreeSelection(state.treeSelection);
     updateTreeSearch({center: !saved});
   }
   function releaseTree(keepPosition) {
@@ -840,6 +847,29 @@
     treeCamera.destroy();
     treeCamera = null;
     treeNodes.clear();
+    relatedTreeNodes.clear();
+  }
+  function updateTreeSelection(id) {
+    const previous = treeNodes.get(state.treeSelection), selected = treeNodes.get(id);
+    previous?.removeAttribute('aria-current');
+    previous?.removeAttribute('aria-haspopup');
+    for (const node of relatedTreeNodes) node.removeAttribute('data-related');
+    relatedTreeNodes.clear();
+    state.treeSelection = selected ? id : '';
+    const related = treeCamera?.trace(state.treeMatch, state.treeSelection);
+    if (!selected) return;
+    selected.setAttribute('aria-current', 'true');
+    selected.setAttribute('aria-haspopup', 'dialog');
+    for (const person of related || []) {
+      const node = treeNodes.get(person);
+      node.setAttribute('data-related', '');
+      relatedTreeNodes.add(node);
+    }
+  }
+  function clearTreeSelection() {
+    if (!state.treeSelection) return;
+    updateTreeSelection('');
+    announce(t('Выделение снято.','Selection cleared.'));
   }
   const treeNumber = n => new Intl.NumberFormat(pref.lang).format(n);
   function updateTreeSearch({center = true, step = 0} = {}) {
@@ -877,7 +907,7 @@
     $('tree-match-buttons').hidden = visible.length < 2;
     $('tree-show-entire').hidden = elsewhere === 0;
     document.querySelector('[data-action="tree-clear"]').hidden = !input.value;
-    treeCamera?.trace(state.treeMatch);
+    treeCamera?.trace(state.treeMatch, state.treeSelection);
     if (center && state.treeMatch) treeCamera?.locate(state.treeMatch, true);
   }
   function clearTreeSearch() {
@@ -1010,7 +1040,7 @@
     dismissPerson(false);dismissTreePhoto(false);releaseTree(false);map?.destroy();map=null;mapOpener=null;state.mapView=null;state.pendingLocate='';state.peopleContext.clear();state.materialLinks=null;
     state.model?.dispose?.();state.model=null;state.people.clear();state.sourceById.clear();state.eventKeys.clear();state.records=[];state.person=state.root=state.mapKey=state.fileName=state.query='';
     state.archiveIndex=null;state.attachedCount=null;state.demo=false;state.mapSheet='';state.mapGroup=null;state.mapReturnList=false;
-    state.treeIndex=null;state.nameIndex.clear();state.treeQuery=state.treeMatch='';
+    state.treeIndex=null;state.nameIndex.clear();state.treeQuery=state.treeMatch=state.treeSelection='';
   }
   function enter(model,fileName,demo) {
     clearModel();clearError();
@@ -1155,14 +1185,20 @@
   document.addEventListener('pointerout',e=>{const n=e.target.closest('.person-node,#person-tip');if(n&&!n.contains(e.relatedTarget)){if(suppress===n)suppress=null;leaveTip();}});
   document.addEventListener('focusin',e=>{const n=e.target.closest('.person-node');if(n)showTip(n);});
   document.addEventListener('focusout',e=>{if(e.target.closest('.person-node')){suppress=null;leaveTip();}});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('person-tip').hidden){suppress=tipOwner;hideTip();}});
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&!$('person-tip').hidden){suppress=tipOwner;hideTip();e.preventDefault();}
+  });
   window.addEventListener('scroll',()=>{if(tipOwner)hideTip();},{passive:true});
   document.addEventListener('click',e=>{
     const summary=e.target.closest('details.material > summary');
     if(summary&&!summary.parentElement.open)openMaterial(summary.parentElement);
     const credit=document.querySelector('.credit-more[open]');
     if(credit&&!credit.contains(e.target))credit.open=false;
-    const el=e.target.closest('[data-action]');if(!el)return;
+    const el=e.target.closest('[data-action]');
+    if(!el){
+      if(e.target.closest('#tree-viewport'))clearTreeSelection();
+      return;
+    }
     const a=el.dataset.action,v=el.dataset.value;
     switch(a){
       case 'open': $('file').click();break;
@@ -1200,12 +1236,21 @@
       case 'tree-pan': treeCamera?.pan(v);break;
       case 'tree-photo': hideTip();showTreePhoto(v,el);break;
       case 'close-tree-photo': dismissTreePhoto();break;
+      case 'tree-person':
+        if(state.treeSelection===v){selectPerson(v,el);break;}
+        hideTip();suppress=el;
+        updateTreeSelection(v);
+        announce(name(byId(v))+'. '+(relatedTreeNodes.size
+          ? t('Подсвечены связи с родителями и детьми на схеме.','Links to parents and children in view are highlighted.')
+          : t('На схеме нет связей с родителями или детьми этого человека.','This person has no parent or child links in view.'))+' '+
+          t('Нажмите ещё раз, чтобы открыть карточку.','Select again to open the card.'));
+        break;
       case 'person': case 'map-person': selectPerson(v,el);break;
       case 'close-person': dismissPerson();break;
       case 'root':
         if(!byId(v))break;
         releaseTree(false);
-        state.treeQuery=state.treeMatch='';
+        state.treeQuery=state.treeMatch=state.treeSelection='';
         if(state.mode==='all')state.mode=state.branchMode='branch';
         dismissPerson(false);state.root=v;state.person='';state.tab='tree';state.query='';render(false);$('tree-title').focus({preventScroll:true});window.scrollTo(0,0);
         announce(t('Начало ветви','Starting person')+' · '+name(byId(v)));break;
@@ -1266,6 +1311,9 @@
       }else if(e.key==='Escape'&&state.treeQuery){
         e.preventDefault();clearTreeSearch();
       }
+    }
+    if(e.key==='Escape'&&!e.defaultPrevented&&state.treeSelection&&e.target.closest?.('#tree-viewport')){
+      clearTreeSelection();e.preventDefault();return;
     }
     if(e.key!=='Escape'||$('settings').open||$('person-card').open||state.tab!=='map')return;
     const credit=document.querySelector('.credit-more[open]');

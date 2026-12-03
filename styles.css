@@ -229,6 +229,14 @@ input::placeholder{color:var(--soft);opacity:.85}.list-count{margin:14px 0 6px}
 .person-node[data-match] strong{text-decoration:underline;text-underline-offset:.17em}
 .person-node[data-match="current"]{outline:3px solid var(--brick);outline-offset:2px}
 .person-node:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.person-node .tree-related{display:none}
+.person-node[data-related]{border-color:var(--brick)}
+.person-node[data-related] .tree-related{display:block}
+.person-node[aria-current="true"]{
+  background:color-mix(in srgb,var(--surface) 84%,var(--brick));
+  border-color:var(--brick);
+}
+.person-node[aria-current="true"]:not(:focus-visible){outline:2px solid var(--brick);outline-offset:-4px}
 .with-portrait .person-node{padding-left:calc(var(--chart-thumbnail) + 1.22rem)}
 .node-photo{
   position:absolute;
@@ -262,6 +270,8 @@ input::placeholder{color:var(--soft);opacity:.85}.list-count{margin:14px 0 6px}
   border-top:1px solid var(--thin);
   padding:5px 8px 5px 12px;
 }
+.tree-help{min-width:0}
+#tree-activation{color:var(--ink)}
 .tree-tools{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;font-variant-numeric:tabular-nums}
 .tree-tools button:disabled{color:var(--soft);opacity:.55;cursor:default}
 .tree-tools output{text-align:center;min-width:4.4ch;padding-inline:2px;font-size:.84rem}
@@ -406,6 +416,7 @@ fieldset{border:0;padding:0;margin:16px 0;min-inline-size:0}legend{margin-bottom
  .tree-board{min-height:294px;grid-template-rows:minmax(230px,1fr) auto}
  .family-chart[data-close-family]{--chart-card:9rem;--chart-thumbnail:2.75rem}
  .tree-footer{justify-content:center;padding:4px}
+ .tree-help{flex-basis:100%;text-align:center}
  .tree-hint{display:none}
  .tree-tools .fit-tree{width:44px;padding:0}
  .tree-tools .fit-tree span{display:none}
@@ -453,6 +464,8 @@ fieldset{border:0;padding:0;margin:16px 0;min-inline-size:0}legend{margin-bottom
  .map-pin span,.person-node.anchor,.tabs button[aria-current],.choice[aria-pressed="true"]{border:3px solid Highlight}
  .person-node[data-match]{border:2px dashed Highlight}
  .person-node[data-match="current"]{outline:3px solid Highlight}
+ .person-node[data-related]{border-color:Highlight}
+ .person-node[aria-current="true"]:not(:focus-visible){outline-color:Highlight}
  .tree-select select{appearance:auto;padding-inline-end:.6em}
  .tree-select-arrow{display:none}
 }
