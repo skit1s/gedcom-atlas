@@ -1,5 +1,7 @@
 # Kinship Atlas
 
+**[Open the GEDCOM viewer](https://skit1s.github.io/gedcom-atlas/)**
+
 [Русский](README.md) · English
 
 A browser-based GEDCOM and GEDZIP viewer for family relationships, events on a map, sources and photos.
